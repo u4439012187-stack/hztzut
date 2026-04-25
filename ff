@@ -1,0 +1,249 @@
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Lighting = game:GetService("Lighting")
+
+local plr = Players.LocalPlayer
+
+-- CHARACTER
+local char = plr.Character or plr.CharacterAdded:Wait()
+local hum = char:WaitForChild("Humanoid")
+local hrp = char:WaitForChild("HumanoidRootPart")
+
+plr.CharacterAdded:Connect(function(c)
+	char = c
+	hum = c:WaitForChild("Humanoid")
+	hrp = c:WaitForChild("HumanoidRootPart")
+
+	hum.UseJumpPower = true
+	if jumpOn then
+		hum.JumpPower = 100
+	end
+end)
+
+-- GUI
+local gui = Instance.new("ScreenGui", plr:WaitForChild("PlayerGui"))
+gui.ResetOnSpawn = false
+
+local main = Instance.new("Frame", gui)
+main.Size = UDim2.new(0, 420, 0, 300)
+main.Position = UDim2.new(0.5, -210, 0.5, -150)
+main.BackgroundColor3 = Color3.fromRGB(18,18,22)
+main.BorderSizePixel = 0
+Instance.new("UICorner", main)
+
+local stroke = Instance.new("UIStroke", main)
+stroke.Color = Color3.fromRGB(0,255,200)
+stroke.Thickness = 1
+
+-- TITLE
+local title = Instance.new("TextLabel", main)
+title.Size = UDim2.new(1,0,0,25)
+title.BackgroundTransparency = 1
+title.Text = "NEON ADMIN"
+title.TextColor3 = Color3.fromRGB(0,255,200)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 14
+
+-- CLOCK
+local clock = Instance.new("TextLabel", main)
+clock.Size = UDim2.new(0,140,0,20)
+clock.Position = UDim2.new(1,-150,0,5)
+clock.BackgroundTransparency = 1
+clock.TextColor3 = Color3.fromRGB(200,200,200)
+clock.Font = Enum.Font.Gotham
+clock.TextSize = 12
+clock.TextXAlignment = Enum.TextXAlignment.Right
+
+RunService.RenderStepped:Connect(function()
+	clock.Text = os.date("%H:%M:%S")
+end)
+
+------------------------------------------------
+-- STATES
+------------------------------------------------
+local jumpOn = false
+local noclip = false
+local fly = false
+local tpOn = false
+local shaderOn = false
+
+------------------------------------------------
+-- DRAG FIX (100% WORKING)
+------------------------------------------------
+local dragging = false
+local dragStart
+local startPos
+
+main.Active = true
+
+main.InputBegan:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = i.Position
+		startPos = main.Position
+	end
+end)
+
+UIS.InputEnded:Connect(function(i)
+	if i.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = false
+	end
+end)
+
+UIS.InputChanged:Connect(function(i)
+	if dragging and i.UserInputType == Enum.UserInputType.MouseMovement then
+		local d = i.Position - dragStart
+		main.Position = UDim2.new(
+			startPos.X.Scale,
+			startPos.X.Offset + d.X,
+			startPos.Y.Scale,
+			startPos.Y.Offset + d.Y
+		)
+	end
+end)
+
+------------------------------------------------
+-- SPEED / JUMP
+------------------------------------------------
+local function setSpeed(v)
+	hum.WalkSpeed = v and 60 or 16
+end
+
+local function setJump(v)
+	jumpOn = v
+	hum.UseJumpPower = true
+	hum.JumpPower = v and 100 or 50
+end
+
+------------------------------------------------
+-- NOCLIP
+------------------------------------------------
+RunService.Stepped:Connect(function()
+	if noclip then
+		for _,v in pairs(char:GetDescendants()) do
+			if v:IsA("BasePart") then
+				v.CanCollide = false
+			end
+		end
+	end
+end)
+
+------------------------------------------------
+-- FLY
+------------------------------------------------
+local bv, bg
+
+local function setFly(v)
+	fly = v
+
+	if v then
+		bg = Instance.new("BodyGyro", hrp)
+		bg.MaxTorque = Vector3.new(1e9,1e9,1e9)
+
+		bv = Instance.new("BodyVelocity", hrp)
+		bv.MaxForce = Vector3.new(1e9,1e9,1e9)
+	else
+		if bv then bv:Destroy() end
+		if bg then bg:Destroy() end
+	end
+end
+
+RunService.RenderStepped:Connect(function()
+	if fly and bv and bg then
+		local cam = workspace.CurrentCamera.CFrame
+		bg.CFrame = cam
+
+		local dir = Vector3.zero
+		if UIS:IsKeyDown(Enum.KeyCode.W) then dir += cam.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.S) then dir -= cam.LookVector end
+		if UIS:IsKeyDown(Enum.KeyCode.A) then dir -= cam.RightVector end
+		if UIS:IsKeyDown(Enum.KeyCode.D) then dir += cam.RightVector end
+		if UIS:IsKeyDown(Enum.KeyCode.Space) then dir += Vector3.new(0,1,0) end
+		if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then dir -= Vector3.new(0,1,0) end
+
+		bv.Velocity = dir * 75
+	end
+end)
+
+------------------------------------------------
+-- TELEPORT CLICK
+------------------------------------------------
+local mouse = plr:GetMouse()
+
+mouse.Button1Down:Connect(function()
+	if tpOn and hrp and mouse.Hit then
+		hrp.CFrame = mouse.Hit + Vector3.new(0,3,0)
+	end
+end)
+
+------------------------------------------------
+-- SHADER TOGGLE
+------------------------------------------------
+local cc, bloom, blur
+
+local function enableShader()
+	cc = Instance.new("ColorCorrectionEffect", Lighting)
+	cc.Contrast = 0.25
+	cc.Saturation = 0.2
+	cc.Brightness = 0.05
+	cc.TintColor = Color3.fromRGB(180,255,220)
+
+	bloom = Instance.new("BloomEffect", Lighting)
+	bloom.Intensity = 0.5
+	bloom.Size = 24
+	bloom.Threshold = 1.2
+
+	blur = Instance.new("BlurEffect", Lighting)
+	blur.Size = 2
+end
+
+local function disableShader()
+	if cc then cc:Destroy() end
+	if bloom then bloom:Destroy() end
+	if blur then blur:Destroy() end
+end
+
+------------------------------------------------
+-- BUTTON SYSTEM
+------------------------------------------------
+local function button(txt,y,fn)
+	local on=false
+
+	local b=Instance.new("TextButton",main)
+	b.Size=UDim2.new(0,380,0,25)
+	b.Position=UDim2.new(0,20,0,y)
+	b.Text=txt.." OFF"
+	b.BackgroundColor3=Color3.fromRGB(35,35,40)
+	b.TextColor3=Color3.fromRGB(255,255,255)
+
+	b.MouseButton1Click:Connect(function()
+		on=not on
+		b.Text=txt..(on and " ON" or " OFF")
+		fn(on)
+	end)
+end
+
+button("Speed",40,setSpeed)
+button("Jump",70,setJump)
+button("Fly",100,setFly)
+button("Noclip",130,function(v) noclip=v end)
+button("Shader",160,function(v)
+	shaderOn=v
+	if v then enableShader() else disableShader() end
+end)
+
+------------------------------------------------
+-- TELEPORT BUTTON
+------------------------------------------------
+local tpBtn = Instance.new("TextButton",main)
+tpBtn.Size=UDim2.new(0,380,0,25)
+tpBtn.Position=UDim2.new(0,20,0,200)
+tpBtn.Text="Teleport Click OFF"
+tpBtn.BackgroundColor3=Color3.fromRGB(60,60,70)
+tpBtn.TextColor3=Color3.fromRGB(255,255,255)
+
+tpBtn.MouseButton1Click:Connect(function()
+	tpOn = not tpOn
+	tpBtn.Text = "Teleport Click "..(tpOn and "ON" or "OFF")
+end)
